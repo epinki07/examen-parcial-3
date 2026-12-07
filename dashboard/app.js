@@ -68,9 +68,13 @@ const CREATE_TRANSACTION = `
   }
 `;
 
-async function graphql(query, variables = {}) {
+let seriesSequence = 0;
+let seriesController = null;
+
+async function graphql(query, variables = {}, signal = undefined) {
   const response = await fetch("/graphql", {
     method: "POST",
+    signal,
     headers: {
       "Content-Type": "application/json",
       Authorization: `Bearer ${elements.token.value}`,
@@ -125,22 +129,32 @@ async function loadSeries() {
   const requestedTo = elements.toDate.value;
   const delayMs = Number(elements.delay.value);
 
+  // TODO EXAMEN 4: cada consulta nueva cancela la anterior (AbortController)
+  // y además lleva un número de secuencia. Solo la última puede pintar o
+  // limpiar el dashboard, aunque la anterior ya hubiera llegado al servidor.
+  seriesController?.abort();
+  const controller = new AbortController();
+  seriesController = controller;
+  const requestId = ++seriesSequence;
+
   setStatus(`Consultando ${requestedFrom} a ${requestedTo}…`);
   try {
-    const data = await graphql(SERIES_QUERY, {
-      accountId: requestedAccount,
-      fromDate: requestedFrom,
-      toDate: requestedTo,
-      delayMs,
-    });
-
-    // TODO EXAMEN 4 — RESPUESTAS FUERA DE ORDEN
-    // Si una petición lenta termina después que otra más reciente, este código
-    // pinta datos obsoletos. Implementa una estrategia y explica en README.md
-    // por qué elegiste AbortController, un número de secuencia u otra opción.
+    const data = await graphql(
+      SERIES_QUERY,
+      {
+        accountId: requestedAccount,
+        fromDate: requestedFrom,
+        toDate: requestedTo,
+        delayMs,
+      },
+      controller.signal,
+    );
+    if (requestId !== seriesSequence) return; // respuesta vieja: se ignora
     renderSeries(data.accountFinancialSeries);
     setStatus(`Actualizado: ${data.accountFinancialSeries.accountName}.`);
   } catch (error) {
+    // Una cancelación propia no es un error y no debe borrar el resultado nuevo.
+    if (error.name === "AbortError" || requestId !== seriesSequence) return;
     setStatus(error.message, true);
     clearDashboard();
   }
