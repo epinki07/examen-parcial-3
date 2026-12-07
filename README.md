@@ -14,8 +14,8 @@ base de datos, Docker ni variables de ambiente: los datos viven en memoria
 > da 3.10–3.13, el comando de abajo funciona tal cual.
 
 ```bash
-git clone <URL-de-este-repositorio>
-cd <carpeta-del-repositorio>
+git clone https://github.com/epinki07/examen-parcial-3.git
+cd examen-parcial-3
 python3 -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
 python -m pip install -r requirements.txt
